@@ -114,7 +114,7 @@
       let handLandmarker = null;
       let numManos = 2;
       let ocultarVideo = false;
-      let intervaloIaMs = 80;
+      let intervaloIaMs = 35;
 
       let manosSuavizadas = [];
       let manosDestino = [];
@@ -123,6 +123,7 @@
 
       async function crearDetector(cantidad) {
         if (!visionModRef || !visionWasmRef) return;
+        let ultimoErr = null;
         for (const delegate of ["GPU", "CPU"]) {
           try {
             handLandmarker = await visionModRef.HandLandmarker.createFromOptions(visionWasmRef, {
@@ -132,14 +133,18 @@
               },
               runningMode: "VIDEO",
               numHands: cantidad,
-              minHandDetectionConfidence: 0.5,
-              minHandPresenceConfidence: 0.5,
-              minTrackingConfidence: 0.5
+              minHandDetectionConfidence: 0.35,
+              minHandPresenceConfidence: 0.35,
+              minTrackingConfidence: 0.35
             });
             estado.innerText = `Listo (${delegate}, ${cantidad} mano${cantidad > 1 ? "s" : ""})`;
             return;
-          } catch (_) {}
+          } catch (err) {
+            ultimoErr = err;
+            console.error(`Delegate ${delegate} falló:`, err);
+          }
         }
+        estado.innerText = "Error modelo: " + (ultimoErr ? ultimoErr.message : "GPU/CPU");
       }
 
       btnManos.addEventListener("click", async () => {
@@ -158,14 +163,14 @@
       });
 
       btnVel.addEventListener("click", () => {
-        if (intervaloIaMs === 80) {
-          intervaloIaMs = 140;
+        if (intervaloIaMs === 35) {
+          intervaloIaMs = 90;
           btnVel.innerText = "IA: Ahorro";
-        } else if (intervaloIaMs === 140) {
-          intervaloIaMs = 50;
-          btnVel.innerText = "IA: Rápida";
+        } else if (intervaloIaMs === 90) {
+          intervaloIaMs = 20;
+          btnVel.innerText = "IA: Turbo";
         } else {
-          intervaloIaMs = 80;
+          intervaloIaMs = 35;
           btnVel.innerText = "IA: Normal";
         }
       });
@@ -186,7 +191,7 @@
         return;
       }
 
-   // 2. Cargar MediaPipe desde un solo CDN por intento
+      // 2. Cargar MediaPipe desde un solo CDN por intento
       const fuentes = [
         {
           nombre: "unpkg",
@@ -225,12 +230,13 @@
       if (!cargado) {
         estado.innerText = "No cargó el modelo en ninguna fuente. Mira Consola (F12).";
       }
+
       function suavizarManos(destino) {
         if (!destino || destino.length === 0) {
           manosSuavizadas = [];
           return;
         }
-        const alpha = 0.45;
+        const alpha = 0.82;
         manosSuavizadas = destino.map((mano, i) => {
           const prev = manosSuavizadas[i];
           if (!prev || prev.length !== mano.length) {
