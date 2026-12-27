@@ -1,553 +1,271 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>POPOS ESE | Store</title>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg: #ffffff;
-            --surface: #f4f4f5;
-            --surface-hover: #e4e4e7;
-            --accent: #ca8a04;
-            --text-primary: #09090b;
-            --text-secondary: #71717a;
-            --border: #e4e4e7;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Plus Jakarta Sans', sans-serif;
-        }
-
-        body {
-            background-color: var(--bg);
-            color: var(--text-primary);
-        }
-
-        /* Banner Superior */
-        .top-banner {
-            background: var(--accent);
-            color: #ffffff;
-            font-weight: 800;
-            text-align: center;
-            padding: 10px;
-            font-size: 0.75rem;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-        }
-
-        /* Navegación */
-        nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 18px 5%;
-            background: rgba(255, 255, 255, 0.95);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .brand-logo {
-            font-weight: 800;
-            font-size: 1.3rem;
-            letter-spacing: -0.5px;
-        }
-
-        .brand-logo span {
-            color: var(--accent);
-        }
-
-        .nav-links {
-            display: flex;
-            gap: 25px;
-            font-size: 0.9rem;
-            font-weight: 600;
-        }
-
-        .nav-links a {
-            color: var(--text-secondary);
-            text-decoration: none;
-            transition: color 0.2s;
-        }
-
-        .nav-links a:hover {
-            color: var(--accent);
-        }
-
-        .cart-widget {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: var(--surface);
-            padding: 8px 16px;
-            border-radius: 30px;
-            border: 1px solid var(--border);
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        .cart-badge {
-            background: var(--accent);
-            color: #ffffff;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.75rem;
-            font-weight: 800;
-        }
-
-        /* Hero */
-        .hero {
-            padding: 60px 20px 40px;
-            text-align: center;
-            background: radial-gradient(circle at top, #fef9c3 0%, var(--bg) 70%);
-        }
-
-        .hero h1 {
-            font-size: 3.5rem;
-            font-weight: 800;
-            letter-spacing: -1px;
-            margin-bottom: 5px;
-        }
-
-        .hero h2 {
-            color: var(--accent);
-            font-size: 1.2rem;
-            font-weight: 700;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            margin-bottom: 15px;
-        }
-
-        .hero p {
-            color: var(--text-secondary);
-            font-size: 1rem;
-            max-width: 600px;
-            margin: 0 auto;
-            line-height: 1.5;
-        }
-
-        /* Texto Promocional */
-        .promo-banner-text {
-            text-align: center;
-            padding: 30px 5% 10px;
-            font-size: 1.4rem;
-            font-weight: 800;
-            color: var(--accent);
-            letter-spacing: -0.3px;
-        }
-
-        /* Grid de Productos */
-        .products-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-            gap: 25px;
-            padding: 30px 5% 50px;
-            max-width: 1300px;
-            margin: 0 auto;
-        }
-
-        .product-card {
-            background: var(--surface);
-            border-radius: 12px;
-            overflow: hidden;
-            border: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            transition: border-color 0.2s, transform 0.2s;
-        }
-
-        .product-card:hover {
-            border-color: var(--accent);
-            transform: translateY(-4px);
-        }
-
-        .img-container {
-            position: relative;
-            width: 100%;
-            height: 260px;
-            background: #ffffff;
-        }
-
-        .product-img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .tag-better {
-            position: absolute;
-            top: 12px;
-            left: 12px;
-            background: #09090b;
-            color: var(--accent);
-            border: 1px solid var(--accent);
-            font-size: 0.65rem;
-            font-weight: 800;
-            padding: 4px 10px;
-            border-radius: 4px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .product-details {
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            flex-grow: 1;
-        }
-
-        .product-title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-
-        .product-desc {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            margin-bottom: 20px;
-            flex-grow: 1;
-            line-height: 1.4;
-        }
-
-        .product-action {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .price {
-            font-size: 1.4rem;
-            font-weight: 800;
-        }
-
-        .btn-add {
-            background: var(--text-primary);
-            color: var(--bg);
-            border: none;
-            padding: 10px 18px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 0.8rem;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .btn-add:hover {
-            background: var(--accent);
-            color: #ffffff;
-        }
-
-        .btn-add.added {
-            background: #16a34a;
-            color: #fff;
-        }
-
-        /* Sección de Ventajas */
-        .features-section {
-            background: var(--surface);
-            border-top: 1px solid var(--border);
-            border-bottom: 1px solid var(--border);
-            padding: 60px 5%;
-            margin: 40px 0;
-        }
-
-        .features-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 30px;
-            text-align: center;
-        }
-
-        .feature-box h3 {
-            font-size: 1.1rem;
-            font-weight: 800;
-            margin-bottom: 10px;
-        }
-
-        .feature-box p {
-            font-size: 0.85rem;
-            color: var(--text-secondary);
-            line-height: 1.5;
-        }
-
-        /* Sección de Testimonios */
-        .testimonials {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 40px 5%;
-            text-align: center;
-        }
-
-        .testimonials h2 {
-            font-size: 2rem;
-            font-weight: 800;
-            margin-bottom: 30px;
-        }
-
-        .testimonials-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 25px;
-            text-align: left;
-        }
-
-        .testimonial-card {
-            background: var(--surface);
-            padding: 25px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-        }
-
-        .testimonial-card p {
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            margin-bottom: 15px;
-            line-height: 1.5;
-        }
-
-        .testimonial-author {
-            font-weight: 800;
-            font-size: 0.85rem;
-        }
-
-        /* Footer */
-        footer {
-            border-top: 1px solid var(--border);
-            padding: 40px 5%;
-            text-align: center;
-            color: var(--text-secondary);
-            font-size: 0.8rem;
-            margin-top: 40px;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tracking de Manos - MediaPipe</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f1115;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 12px;
+      padding: 16px;
+    }
+    .contenedor {
+      position: relative;
+      width: 92vw;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 2px solid #353b48;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
+    }
+    #video_entrada {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #lienzo_salida {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+      pointer-events: none;
+    }
+    #estado {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid #4d5566;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      z-index: 10;
+    }
+    .controles {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      background: #1b202b;
+      color: #fff;
+      border: 1px solid #4d5566;
+      border-radius: 6px;
+      padding: 7px 14px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #2a3242; }
+  </style>
 </head>
 <body>
 
-    <div class="top-banner">
-        EDICIONES EXCLUSIVAS — MEJOR QUE AMANDA
-    </div>
+  <div class="contenedor">
+    <div id="estado">Abriendo cámara...</div>
+    <video id="video_entrada" playsinline autoplay muted></video>
+    <canvas id="lienzo_salida"></canvas>
+  </div>
 
-    <nav>
-        <div class="brand-logo">POPOS <span>ESE</span></div>
-        <div class="nav-links">
-            <a href="#catalogo">Catálogo</a>
-            <a href="#ventajas">Ventajas</a>
-            <a href="#opiniones">Opiniones</a>
-        </div>
-        <div class="cart-widget">
-            <span>Bolsa</span>
-            <div class="cart-badge" id="cart-count">0</div>
-        </div>
-    </nav>
+  <div class="controles">
+    <button id="btn_manos" type="button">Manos: 2</button>
+    <button id="btn_fondo" type="button">Video: Visible</button>
+    <button id="btn_vel" type="button">IA: Normal</button>
+  </div>
 
-    <header class="hero">
-        <h1>POPOS ESE</h1>
-        <h2>COMPETENCIA DE PUPUS AMANDA</h2>
-        <p>La tienda oficial de alta gama con el estándar de calidad superior que el mercado exigía. Olvídate de lo convencional.</p>
-    </header>
+  <script>
+    (async () => {
+      const video = document.getElementById("video_entrada");
+      const canvas = document.getElementById("lienzo_salida");
+      const ctx = canvas.getContext("2d");
+      const estado = document.getElementById("estado");
 
-    <div class="promo-banner-text" id="catalogo">
-        Los mejores pupus, mejores que pupulandia de donde los saca amanda
-    </div>
+      const btnManos = document.getElementById("btn_manos");
+      const btnFondo = document.getElementById("btn_fondo");
+      const btnVel = document.getElementById("btn_vel");
 
-    <main class="products-grid">
+      const iaCanvas = document.createElement("canvas");
+      iaCanvas.width = 320;
+      iaCanvas.height = 240;
+      const iaCtx = iaCanvas.getContext("2d", { willReadFrequently: true });
 
-        <!-- Producto 1 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Mejor que Amanda</span>
-                <img class="product-img" src="Capturaweee.JPG" alt="Edición 1">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Premium Selection</div>
-                <div class="product-desc">Formulación exclusiva de alta calidad. Claramente mejor que Amanda.</div>
-                <div class="product-action">
-                    <div class="price">$5.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
+      const CONEXIONES = [
+        [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
 
-        <!-- Producto 2 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Mejor que Amanda</span>
-                <img class="product-img" src="fggffffff.JPG" alt="Edición 2">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Reserve Organic</div>
-                <div class="product-desc">Cosecha natural certificada. Totalmente mejor que Amanda.</div>
-                <div class="product-action">
-                    <div class="price">$7.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
+      let visionModRef = null;
+      let visionWasmRef = null;
+      let handLandmarker = null;
+      let numManos = 2;
+      let ocultarVideo = false;
+      let intervaloIaMs = 80;
 
-        <!-- Producto 3 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Mejor que Amanda</span>
-                <img class="product-img" src="11.JPG" alt="Edición 3">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Vintage Collection</div>
-                <div class="product-desc">Selección artesanal de textura única. Superior y mejor que Amanda.</div>
-                <div class="product-action">
-                    <div class="price">$5.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
+      let manosSuavizadas = [];
+      let manosDestino = [];
+      let ocupada = false;
+      let ultimaDeteccion = 0;
 
-        <!-- Producto 4 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Mejor que Amanda</span>
-                <img class="product-img" src="344.JPG" alt="Edición 4">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Platinum Luxury</div>
-                <div class="product-desc">El estándar supremo de la marca. Infinitamente mejor que Amanda.</div>
-                <div class="product-action">
-                    <div class="price">$7.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Producto 5 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Exclusivo</span>
-                <img class="product-img" src="Capturaweee.JPG" alt="Edición 5">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Mega Master</div>
-                <div class="product-desc">Tamaño doble para verdaderos expertos. Muy superior al inventario de Pupulandia.</div>
-                <div class="product-action">
-                    <div class="price">$9.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Producto 6 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Exclusivo</span>
-                <img class="product-img" src="fggffffff.JPG" alt="Edición 6">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Brillo Supremo</div>
-                <div class="product-desc">Acabado pulido con textura brillante. Lo nunca antes visto en el mercado.</div>
-                <div class="product-action">
-                    <div class="price">$8.50</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Producto 7 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Edición Limitada</span>
-                <img class="product-img" src="11.JPG" alt="Edición 7">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Espiral Dorada</div>
-                <div class="product-desc">Diseño aerodinámico avanzado de alta precisión y rotación simétrica.</div>
-                <div class="product-action">
-                    <div class="price">$10.00</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Producto 8 -->
-        <div class="product-card">
-            <div class="img-container">
-                <span class="tag-better">Edición Limitada</span>
-                <img class="product-img" src="344.JPG" alt="Edición 8">
-            </div>
-            <div class="product-details">
-                <div class="product-title">Edición Ultra Soft</div>
-                <div class="product-desc">Textura suave y maleable diseñada bajo estrictos controles de calidad.</div>
-                <div class="product-action">
-                    <div class="price">$6.50</div>
-                    <button class="btn-add" onclick="toggleCarrito(this)">Añadir</button>
-                </div>
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Sección de Ventajas -->
-    <section class="features-section" id="ventajas">
-        <div class="features-container">
-            <div class="feature-box">
-                <h3>🏆 Calidad Superior</h3>
-                <p>Nuestros productos superan por completo los estándares de Pupulandia y las ofertas de Amanda.</p>
-            </div>
-            <div class="feature-box">
-                <h3>⚡ Entrega Inmediata</h3>
-                <p>Añade a tu bolsa y recibe tus artículos al instante con un solo clic.</p>
-            </div>
-            <div class="feature-box">
-                <h3>🔒 100% Exclusivo</h3>
-                <p>Diseños únicos que no encontrarás en ninguna otra tienda genérica del mercado.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Sección de Opiniones -->
-    <section class="testimonials" id="opiniones">
-        <h2>Lo que dicen nuestros clientes</h2>
-        <div class="testimonials-grid">
-            <div class="testimonial-card">
-                <p>"Intenté comprar en Pupulandia y con Amanda, pero nada se compara con la calidad de Popos Ese. ¡Simplemente de otro nivel!"</p>
-                <div class="testimonial-author">— Cliente Satisfecho #1</div>
-            </div>
-            <div class="testimonial-card">
-                <p>"La Edición Platinum Luxury superó todas mis expectativas. Se nota la diferencia de gama al instante."</p>
-                <div class="testimonial-author">— Cliente Satisfecho #2</div>
-            </div>
-        </div>
-    </section>
-
-    <footer>
-        <p>&copy; POPOS ESE Store. Todos los derechos reservados. Competencia directa de Amanda y Pupulandia.</p>
-    </footer>
-
-    <script>
-        let totalItems = 0;
-
-        function toggleCarrito(btn) {
-            if (btn.classList.contains("added")) {
-                totalItems--;
-                btn.innerText = "Añadir";
-                btn.classList.remove("added");
-            } else {
-                totalItems++;
-                btn.innerText = "Añadido";
-                btn.classList.add("added");
-            }
-
-            document.getElementById('cart-count').innerText = Math.max(0, totalItems);
+      async function crearDetector(cantidad) {
+        if (!visionModRef || !visionWasmRef) return;
+        for (const delegate of ["GPU", "CPU"]) {
+          try {
+            handLandmarker = await visionModRef.HandLandmarker.createFromOptions(visionWasmRef, {
+              baseOptions: {
+                modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                delegate
+              },
+              runningMode: "VIDEO",
+              numHands: cantidad,
+              minHandDetectionConfidence: 0.5,
+              minHandPresenceConfidence: 0.5,
+              minTrackingConfidence: 0.5
+            });
+            estado.innerText = `Listo (${delegate}, ${cantidad} mano${cantidad > 1 ? "s" : ""})`;
+            return;
+          } catch (_) {}
         }
-    </script>
+      }
+
+      btnManos.addEventListener("click", async () => {
+        numManos = numManos === 2 ? 1 : 2;
+        btnManos.innerText = `Manos: ${numManos}`;
+        if (visionModRef && visionWasmRef) {
+          estado.innerText = "Actualizando manos...";
+          await crearDetector(numManos);
+        }
+      });
+
+      btnFondo.addEventListener("click", () => {
+        ocultarVideo = !ocultarVideo;
+        video.style.opacity = ocultarVideo ? "0" : "1";
+        btnFondo.innerText = ocultarVideo ? "Video: Oculto" : "Video: Visible";
+      });
+
+      btnVel.addEventListener("click", () => {
+        if (intervaloIaMs === 80) {
+          intervaloIaMs = 140;
+          btnVel.innerText = "IA: Ahorro";
+        } else if (intervaloIaMs === 140) {
+          intervaloIaMs = 50;
+          btnVel.innerText = "IA: Rápida";
+        } else {
+          intervaloIaMs = 80;
+          btnVel.innerText = "IA: Normal";
+        }
+      });
+
+      // 1. Abrir cámara primero
+      try {
+        const flujo = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+          audio: false
+        });
+        video.srcObject = flujo;
+        await video.play();
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        estado.innerText = "Cámara fluida. Descargando modelo...";
+      } catch (err) {
+        estado.innerText = "Error de cámara: " + err.name;
+        return;
+      }
+
+      // 2. Cargar MediaPipe desde esm.sh + cdn.jsdelivr
+      try {
+        visionModRef = await import("https://esm.sh/@mediapipe/tasks-vision@0.10.14");
+        visionWasmRef = await visionModRef.FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        await crearDetector(numManos);
+      } catch (err) {
+        estado.innerText = "Error cargando IA: " + err.message;
+      }
+
+      function suavizarManos(destino) {
+        if (!destino || destino.length === 0) {
+          manosSuavizadas = [];
+          return;
+        }
+        const alpha = 0.45;
+        manosSuavizadas = destino.map((mano, i) => {
+          const prev = manosSuavizadas[i];
+          if (!prev || prev.length !== mano.length) {
+            return mano.map((p) => ({ x: p.x, y: p.y }));
+          }
+          return mano.map((p, j) => ({
+            x: prev[j].x + (p.x - prev[j].x) * alpha,
+            y: prev[j].y + (p.y - prev[j].y) * alpha
+          }));
+        });
+      }
+
+      function dibujar(ahora) {
+        if (video.readyState >= 2) {
+          if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          }
+
+          if (handLandmarker && !ocupada && ahora - ultimaDeteccion >= intervaloIaMs) {
+            ocupada = true;
+            ultimaDeteccion = ahora;
+            iaCtx.drawImage(video, 0, 0, iaCanvas.width, iaCanvas.height);
+            try {
+              const res = handLandmarker.detectForVideo(iaCanvas, performance.now());
+              manosDestino = res.landmarks || [];
+              estado.innerText = manosDestino.length
+                ? "Manos detectadas: " + manosDestino.length
+                : "Muestra tus manos";
+            } catch (_) {}
+            ocupada = false;
+          }
+
+          suavizarManos(manosDestino);
+
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (ocultarVideo) {
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+
+          for (const mano of manosSuavizadas) {
+            ctx.strokeStyle = "rgba(255,255,255,0.9)";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (const [a, b] of CONEXIONES) {
+              ctx.moveTo(mano[a].x * canvas.width, mano[a].y * canvas.height);
+              ctx.lineTo(mano[b].x * canvas.width, mano[b].y * canvas.height);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = "#00ffff";
+            for (const p of mano) {
+              ctx.beginPath();
+              ctx.arc(p.x * canvas.width, p.y * canvas.height, 3.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        requestAnimationFrame(dibujar);
+      }
+      requestAnimationFrame(dibujar);
+    })();
+  </script>
 </body>
 </html>
