@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tracking de Manos - MediaPipe</title>
+  <title>Tracking de Manos en Tiempo Real</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -85,7 +85,6 @@
   <div class="controles">
     <button id="btn_manos" type="button">Manos: 2</button>
     <button id="btn_fondo" type="button">Video: Visible</button>
-    <button id="btn_vel" type="button">IA: Normal</button>
   </div>
 
   <script>
@@ -97,12 +96,6 @@
 
       const btnManos = document.getElementById("btn_manos");
       const btnFondo = document.getElementById("btn_fondo");
-      const btnVel = document.getElementById("btn_vel");
-
-      const iaCanvas = document.createElement("canvas");
-      iaCanvas.width = 320;
-      iaCanvas.height = 240;
-      const iaCtx = iaCanvas.getContext("2d", { willReadFrequently: true });
 
       const CONEXIONES = [
         [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
@@ -114,12 +107,9 @@
       let handLandmarker = null;
       let numManos = 2;
       let ocultarVideo = false;
-      let intervaloIaMs = 35;
-
-      let manosSuavizadas = [];
-      let manosDestino = [];
-      let ocupada = false;
-      let ultimaDeteccion = 0;
+      let ultimoTiempoVideo = -1;
+      let ultimoTs = -1;
+      let delegateActivo = "";
 
       async function crearDetector(cantidad) {
         if (!visionModRef || !visionWasmRef) return;
@@ -133,10 +123,11 @@
               },
               runningMode: "VIDEO",
               numHands: cantidad,
-              minHandDetectionConfidence: 0.35,
-              minHandPresenceConfidence: 0.35,
-              minTrackingConfidence: 0.35
+              minHandDetectionConfidence: 0.45,
+              minHandPresenceConfidence: 0.45,
+              minTrackingConfidence: 0.45
             });
+            delegateActivo = delegate;
             estado.innerText = `Listo (${delegate}, ${cantidad} mano${cantidad > 1 ? "s" : ""})`;
             return;
           } catch (err) {
@@ -151,7 +142,7 @@
         numManos = numManos === 2 ? 1 : 2;
         btnManos.innerText = `Manos: ${numManos}`;
         if (visionModRef && visionWasmRef) {
-          estado.innerText = "Actualizando manos...";
+          estado.innerText = "Cambiando límite de manos...";
           await crearDetector(numManos);
         }
       });
@@ -160,19 +151,6 @@
         ocultarVideo = !ocultarVideo;
         video.style.opacity = ocultarVideo ? "0" : "1";
         btnFondo.innerText = ocultarVideo ? "Video: Oculto" : "Video: Visible";
-      });
-
-      btnVel.addEventListener("click", () => {
-        if (intervaloIaMs === 35) {
-          intervaloIaMs = 90;
-          btnVel.innerText = "IA: Ahorro";
-        } else if (intervaloIaMs === 90) {
-          intervaloIaMs = 20;
-          btnVel.innerText = "IA: Turbo";
-        } else {
-          intervaloIaMs = 35;
-          btnVel.innerText = "IA: Normal";
-        }
       });
 
       // 1. Abrir cámara primero
@@ -185,7 +163,7 @@
         await video.play();
         canvas.width = video.videoWidth || 640;
         canvas.height = video.videoHeight || 480;
-        estado.innerText = "Cámara fluida. Descargando modelo...";
+        estado.innerText = "Cámara lista. Cargando IA...";
       } catch (err) {
         estado.innerText = "Error de cámara: " + err.name;
         return;
@@ -231,68 +209,51 @@
         estado.innerText = "No cargó el modelo en ninguna fuente. Mira Consola (F12).";
       }
 
-      function suavizarManos(destino) {
-        if (!destino || destino.length === 0) {
-          manosSuavizadas = [];
-          return;
-        }
-        const alpha = 0.82;
-        manosSuavizadas = destino.map((mano, i) => {
-          const prev = manosSuavizadas[i];
-          if (!prev || prev.length !== mano.length) {
-            return mano.map((p) => ({ x: p.x, y: p.y }));
-          }
-          return mano.map((p, j) => ({
-            x: prev[j].x + (p.x - prev[j].x) * alpha,
-            y: prev[j].y + (p.y - prev[j].y) * alpha
-          }));
-        });
-      }
-
-      function dibujar(ahora) {
+      // 3. Seguimiento en tiempo real directo sobre cada frame nuevo del video
+      function dibujar() {
         if (video.readyState >= 2) {
           if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
           }
 
-          if (handLandmarker && !ocupada && ahora - ultimaDeteccion >= intervaloIaMs) {
-            ocupada = true;
-            ultimaDeteccion = ahora;
-            iaCtx.drawImage(video, 0, 0, iaCanvas.width, iaCanvas.height);
-            try {
-              const res = handLandmarker.detectForVideo(iaCanvas, performance.now());
-              manosDestino = res.landmarks || [];
-              estado.innerText = manosDestino.length
-                ? "Manos detectadas: " + manosDestino.length
-                : "Muestra tus manos";
-            } catch (_) {}
-            ocupada = false;
-          }
+          if (handLandmarker && video.currentTime !== ultimoTiempoVideo) {
+            ultimoTiempoVideo = video.currentTime;
+            const ahora = Math.floor(performance.now());
+            if (ahora > ultimoTs) {
+              ultimoTs = ahora;
+              try {
+                const res = handLandmarker.detectForVideo(video, ahora);
+                const manos = res.landmarks || [];
 
-          suavizarManos(manosDestino);
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (ocultarVideo) {
+                  ctx.fillStyle = "#000";
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
 
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          if (ocultarVideo) {
-            ctx.fillStyle = "#000";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+                for (const mano of manos) {
+                  ctx.strokeStyle = "rgba(255,255,255,0.92)";
+                  ctx.lineWidth = 2.5;
+                  ctx.beginPath();
+                  for (const [a, b] of CONEXIONES) {
+                    ctx.moveTo(mano[a].x * canvas.width, mano[a].y * canvas.height);
+                    ctx.lineTo(mano[b].x * canvas.width, mano[b].y * canvas.height);
+                  }
+                  ctx.stroke();
 
-          for (const mano of manosSuavizadas) {
-            ctx.strokeStyle = "rgba(255,255,255,0.9)";
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            for (const [a, b] of CONEXIONES) {
-              ctx.moveTo(mano[a].x * canvas.width, mano[a].y * canvas.height);
-              ctx.lineTo(mano[b].x * canvas.width, mano[b].y * canvas.height);
-            }
-            ctx.stroke();
+                  ctx.fillStyle = "#00ffff";
+                  for (const p of mano) {
+                    ctx.beginPath();
+                    ctx.arc(p.x * canvas.width, p.y * canvas.height, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                }
 
-            ctx.fillStyle = "#00ffff";
-            for (const p of mano) {
-              ctx.beginPath();
-              ctx.arc(p.x * canvas.width, p.y * canvas.height, 3.5, 0, Math.PI * 2);
-              ctx.fill();
+                estado.innerText = manos.length
+                  ? `Manos: ${manos.length} (${delegateActivo})`
+                  : `Muestra tus manos (${delegateActivo})`;
+              } catch (_) {}
             }
           }
         }
