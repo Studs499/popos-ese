@@ -2,265 +2,322 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tracking de Manos en Tiempo Real</title>
+  <title>JARVIS - Control por Gestos de Mano</title>
+  <!-- Sin crossorigin="anonymous" para evitar bloqueos extra -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #0f1115;
-      color: #fff;
-      font-family: 'Segoe UI', Tahoma, sans-serif;
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, #0b2436 0%, #040c14 62%, #020509 100%);
+      color: #bceeff;
+      font-family: Consolas, monospace;
+    }
+    #escena { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    #panel {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(5, 22, 36, 0.8);
+      border: 1px solid rgba(90, 215, 255, 0.45);
+      padding: 10px 14px;
+      border-radius: 6px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      gap: 12px;
-      padding: 16px;
+      gap: 6px;
+      max-width: 340px;
     }
-    .contenedor {
-      position: relative;
-      width: 92vw;
-      max-width: 960px;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      border: 2px solid #353b48;
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
-    }
-    #video_entrada {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transform: scaleX(-1);
-    }
-    #lienzo_salida {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      transform: scaleX(-1);
-      pointer-events: none;
-    }
-    #estado {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      background: rgba(0, 0, 0, 0.78);
-      border: 1px solid #4d5566;
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 13px;
-      z-index: 10;
-    }
-    .controles {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
+    #estado { font-size: 12px; color: #7ee8ff; font-weight: bold; }
+    .leyenda { font-size: 11px; color: #9ad8f0; line-height: 1.4; }
+    .botones { display: flex; gap: 8px; margin-top: 4px; }
     button {
-      background: #1b202b;
-      color: #fff;
-      border: 1px solid #4d5566;
-      border-radius: 6px;
-      padding: 7px 14px;
+      padding: 6px 12px;
       cursor: pointer;
-      font-size: 13px;
+      border-radius: 4px;
+      border: 1px solid #7ee8ff;
+      background: rgba(0, 180, 255, 0.16);
+      color: #e6faff;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: bold;
     }
-    button:hover { background: #2a3242; }
+    #camara-box {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: 240px;
+      height: 180px;
+      z-index: 10;
+      border: 1px solid rgba(126, 232, 255, 0.7);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #030910;
+    }
+    #cam-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transform: scaleX(-1);
+    }
+    video { display: none; }
   </style>
 </head>
 <body>
+  <canvas id="escena"></canvas>
 
-  <div class="contenedor">
-    <div id="estado">Abriendo cámara...</div>
-    <video id="video_entrada" playsinline autoplay muted></video>
-    <canvas id="lienzo_salida"></canvas>
+  <div id="panel">
+    <div id="estado">SYS STANDBY // ACTIVA LA CÁMARA</div>
+    <div class="leyenda">
+      Puño (0): Bloquear / Pausa<br>
+      Índice (1): Escáner y guía<br>
+      Paz / V (2): Construir holograma<br>
+      Mano abierta (4-5): Rotar / Expandir<br>
+      Pellizco: Zoom del núcleo
+    </div>
+    <div class="botones">
+      <button id="btnStart">Activar cámara</button>
+      <button id="btnReset">Reiniciar</button>
+    </div>
   </div>
 
-  <div class="controles">
-    <button id="btn_manos" type="button">Manos: 2</button>
-    <button id="btn_fondo" type="button">Video: Visible</button>
+  <div id="camara-box">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="cam-canvas" width="240" height="180"></canvas>
   </div>
 
   <script>
-    (async () => {
-      const video = document.getElementById("video_entrada");
-      const canvas = document.getElementById("lienzo_salida");
-      const ctx = canvas.getContext("2d");
-      const estado = document.getElementById("estado");
+    const escena = document.getElementById('escena');
+    const ctx = escena.getContext('2d');
+    const video = document.getElementById('video');
+    const camCanvas = document.getElementById('cam-canvas');
+    const cctx = camCanvas.getContext('2d');
+    const estado = document.getElementById('estado');
+    const btnStart = document.getElementById('btnStart');
+    const btnReset = document.getElementById('btnReset');
 
-      const btnManos = document.getElementById("btn_manos");
-      const btnFondo = document.getElementById("btn_fondo");
+    function resize() {
+      escena.width = window.innerWidth;
+      escena.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-      const CONEXIONES = [
-        [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
-        [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
-      ];
+    let tick = 0;
+    let build = 0.15;
+    let buildSmooth = 0.15;
+    let zoom = 1;
+    let zoomSmooth = 1;
+    let gestoActual = 'NINGUNO';
+    let handsReady = false;
+    let camActiva = false;
 
-      let visionModRef = null;
-      let visionWasmRef = null;
-      let handLandmarker = null;
-      let numManos = 2;
-      let ocultarVideo = false;
-      let ultimoTiempoVideo = -1;
-      let ultimoTs = -1;
-      let delegateActivo = "";
+    const hand = { x: 0.5, y: 0.5, rotX: 0.45, rotY: 0.5, activa: false };
 
-      async function crearDetector(cantidad) {
-        if (!visionModRef || !visionWasmRef) return;
-        let ultimoErr = null;
-        for (const delegate of ["GPU", "CPU"]) {
-          try {
-            handLandmarker = await visionModRef.HandLandmarker.createFromOptions(visionWasmRef, {
-              baseOptions: {
-                modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-                delegate
-              },
-              runningMode: "VIDEO",
-              numHands: cantidad,
-              minHandDetectionConfidence: 0.45,
-              minHandPresenceConfidence: 0.45,
-              minTrackingConfidence: 0.45
-            });
-            delegateActivo = delegate;
-            estado.innerText = `Listo (${delegate}, ${cantidad} mano${cantidad > 1 ? "s" : ""})`;
-            return;
-          } catch (err) {
-            ultimoErr = err;
-            console.error(`Delegate ${delegate} falló:`, err);
-          }
-        }
-        estado.innerText = "Error modelo: " + (ultimoErr ? ultimoErr.message : "GPU/CPU");
+    const coreVerts = [
+      [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+      [-1,-1, 1],[1,-1, 1],[1,1, 1],[-1,1, 1],
+      [0, -1.65, 0], [0, 1.65, 0]
+    ];
+    const coreEdges = [
+      [0,1],[1,2],[2,3],[3,0],
+      [4,5],[5,6],[6,7],[7,4],
+      [0,4],[1,5],[2,6],[3,7],
+      [8,0],[8,1],[8,2],[8,3],
+      [9,4],[9,5],[9,6],[9,7]
+    ];
+
+    // Cuenta cuántos dedos están levantados (sin contar pulgar para mayor estabilidad)
+    function clasificarGesto(lm) {
+      const tips = [8, 12, 16, 20];
+      const pips = [6, 10, 14, 18];
+      let arriba = 0;
+      for (let i = 0; i < 4; i++) {
+        if (lm[tips[i]].y < lm[pips[i]].y) arriba++;
       }
 
-      btnManos.addEventListener("click", async () => {
-        numManos = numManos === 2 ? 1 : 2;
-        btnManos.innerText = `Manos: ${numManos}`;
-        if (visionModRef && visionWasmRef) {
-          estado.innerText = "Cambiando límite de manos...";
-          await crearDetector(numManos);
-        }
+      // Detectar pellizco (distancia entre punta del pulgar [4] y punta del índice [8])
+      const distPellizco = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+      if (distPellizco < 0.055) return { nombre: 'PELLIZCO', dist: distPellizco };
+
+      if (arriba === 0) return { nombre: 'PUNO', dist: distPellizco };
+      if (arriba === 1 && lm[8].y < lm[6].y) return { nombre: 'INDICE', dist: distPellizco };
+      if (arriba === 2 && lm[8].y < lm[6].y && lm[12].y < lm[10].y) return { nombre: 'CONSTRUIR', dist: distPellizco };
+      if (arriba >= 4) return { nombre: 'ABIERTA', dist: distPellizco };
+
+      return { nombre: 'NEUTRO', dist: distPellizco };
+    }
+
+    function drawHUD(cx, cy, p) {
+      // Anillos orbitales
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const r = (95 + i * 30) * zoomSmooth * (0.7 + 0.3 * p);
+        const rot = tick * (0.008 * (i % 2 === 0 ? 1 : -1)) + i;
+        ctx.strokeStyle = gestoActual === 'PUNO'
+          ? 'rgba(255, 190, 80, 0.55)'
+          : `rgba(115, 232, 255, ${0.25 + 0.35 * p})`;
+        ctx.lineWidth = i === 0 ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, rot, rot + Math.PI * 0.75);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Núcleo wireframe
+      const scale = 68 * zoomSmooth * (0.5 + 0.5 * p);
+      const cosX = Math.cos(hand.rotX), sinX = Math.sin(hand.rotX);
+      const cosY = Math.cos(hand.rotY), sinY = Math.sin(hand.rotY);
+
+      const pts = coreVerts.map(([x, y, z]) => {
+        const x1 = x * cosY - z * sinY;
+        const z1 = z * cosY + x * sinY;
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = z1 * cosX + y * sinX;
+        const k = 320 / (320 + z2 * scale * 0.55);
+        return { x: cx + x1 * scale * k, y: cy + y2 * scale * k, z: z2 };
       });
 
-      btnFondo.addEventListener("click", () => {
-        ocultarVideo = !ocultarVideo;
-        video.style.opacity = ocultarVideo ? "0" : "1";
-        btnFondo.innerText = ocultarVideo ? "Video: Oculto" : "Video: Visible";
-      });
+      const visibles = Math.floor(coreEdges.length * Math.min(1, p * 1.15));
+      ctx.save();
+      ctx.strokeStyle = gestoActual === 'CONSTRUIR' ? '#7effb2' : '#7ee8ff';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < visibles; i++) {
+        const [a, b] = coreEdges[i];
+        ctx.beginPath();
+        ctx.moveTo(pts[a].x, pts[a].y);
+        ctx.lineTo(pts[b].x, pts[b].y);
+        ctx.stroke();
+      }
+      ctx.restore();
 
-      // 1. Abrir cámara primero
-      try {
-        const flujo = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-          audio: false
-        });
-        video.srcObject = flujo;
-        await video.play();
-        canvas.width = video.videoWidth || 640;
-        canvas.height = video.videoHeight || 480;
-        estado.innerText = "Cámara lista. Cargando IA...";
-      } catch (err) {
-        estado.innerText = "Error de cámara: " + err.name;
+      // Línea guía cuando se usa el dedo índice
+      if (gestoActual === 'INDICE' && hand.activa) {
+        const hx = (1 - hand.x) * escena.width;
+        const hy = hand.y * escena.height;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(126, 232, 255, 0.7)';
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(hx, hy, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    let hands = null;
+
+    function iniciarMediaPipe() {
+      if (typeof Hands === 'undefined') {
+        estado.textContent = 'CORS bloqueó MediaPipe en file:// (súbelo a GitHub Pages o usa localhost)';
         return;
       }
+      hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.65,
+        minTrackingConfidence: 0.65
+      });
 
-      // 2. Cargar MediaPipe desde un solo CDN por intento
-      const fuentes = [
-        {
-          nombre: "unpkg",
-          mod: "https://unpkg.com/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs",
-          wasm: "https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm"
-        },
-        {
-          nombre: "esm.sh",
-          mod: "https://esm.sh/@mediapipe/tasks-vision@0.10.14",
-          wasm: "https://esm.sh/@mediapipe/tasks-vision@0.10.14/wasm"
-        },
-        {
-          nombre: "jsdelivr",
-          mod: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm",
-          wasm: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      hands.onResults((results) => {
+        cctx.drawImage(results.image, 0, 0, camCanvas.width, camCanvas.height);
+
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          const lm = results.multiHandLandmarks[0];
+          const palma = lm[9];
+          hand.x = palma.x;
+          hand.y = palma.y;
+          hand.activa = true;
+
+          const { nombre } = clasificarGesto(lm);
+          gestoActual = nombre;
+
+          if (nombre === 'CONSTRUIR') {
+            build = Math.min(1, build + 0.015);
+          } else if (nombre === 'ABIERTA') {
+            hand.rotY = (0.5 - palma.x) * 4.5;
+            hand.rotX = (palma.y - 0.5) * 3.0;
+          } else if (nombre === 'PELLIZCO') {
+            zoom = Math.max(0.55, Math.min(1.85, 1.85 - palma.y * 1.4));
+          }
+
+          // Dibujar puntos de los dedos en la miniatura
+          cctx.fillStyle = nombre === 'CONSTRUIR' ? '#7effb2' : '#7ee8ff';
+          for (const p of lm) {
+            cctx.beginPath();
+            cctx.arc(p.x * camCanvas.width, p.y * camCanvas.height, 3, 0, Math.PI * 2);
+            cctx.fill();
+          }
+          estado.textContent = `GESTO: ${nombre} // BUILD ${Math.round(build * 100)}%`;
+        } else {
+          hand.activa = false;
+          gestoActual = 'SIN MANO';
+          estado.textContent = `MUESTRA TU MANO // BUILD ${Math.round(build * 100)}%`;
         }
-      ];
+      });
+      handsReady = true;
+    }
 
-      let cargado = false;
-      for (const f of fuentes) {
+    async function procesarVideo() {
+      if (camActiva && handsReady && video.readyState >= 2) {
         try {
-          estado.innerText = `Probando ${f.nombre}...`;
-          visionModRef = await import(f.mod);
-          visionWasmRef = await visionModRef.FilesetResolver.forVisionTasks(f.wasm);
-          await crearDetector(numManos);
-          if (handLandmarker) {
-            cargado = true;
-            break;
-          }
-        } catch (err) {
-          console.error(f.nombre, err);
-          estado.innerText = `Fallo (${f.nombre}): ${err.message}`;
-        }
+          await hands.send({ image: video });
+        } catch (_) {}
+      }
+    }
+
+    function loop() {
+      tick++;
+      ctx.clearRect(0, 0, escena.width, escena.height);
+
+      buildSmooth += (build - buildSmooth) * 0.1;
+      zoomSmooth += (zoom - zoomSmooth) * 0.12;
+      if (gestoActual !== 'PUNO' && gestoActual !== 'ABIERTA') {
+        hand.rotY += 0.006;
       }
 
-      if (!cargado) {
-        estado.innerText = "No cargó el modelo en ninguna fuente. Mira Consola (F12).";
+      drawHUD(escena.width / 2, escena.height / 2, buildSmooth);
+
+      if (camActiva && !handsReady) {
+        cctx.drawImage(video, 0, 0, camCanvas.width, camCanvas.height);
+      } else {
+        procesarVideo();
       }
+      requestAnimationFrame(loop);
+    }
 
-      // 3. Seguimiento en tiempo real directo sobre cada frame nuevo del video
-      function dibujar() {
-        if (video.readyState >= 2) {
-          if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-          }
+    btnReset.onclick = () => {
+      build = 0.1;
+      buildSmooth = 0.1;
+      zoom = 1;
+    };
 
-          if (handLandmarker && video.currentTime !== ultimoTiempoVideo) {
-            ultimoTiempoVideo = video.currentTime;
-            const ahora = Math.floor(performance.now());
-            if (ahora > ultimoTs) {
-              ultimoTs = ahora;
-              try {
-                const res = handLandmarker.detectForVideo(video, ahora);
-                const manos = res.landmarks || [];
-
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                if (ocultarVideo) {
-                  ctx.fillStyle = "#000";
-                  ctx.fillRect(0, 0, canvas.width, canvas.height);
-                }
-
-                for (const mano of manos) {
-                  ctx.strokeStyle = "rgba(255,255,255,0.92)";
-                  ctx.lineWidth = 2.5;
-                  ctx.beginPath();
-                  for (const [a, b] of CONEXIONES) {
-                    ctx.moveTo(mano[a].x * canvas.width, mano[a].y * canvas.height);
-                    ctx.lineTo(mano[b].x * canvas.width, mano[b].y * canvas.height);
-                  }
-                  ctx.stroke();
-
-                  ctx.fillStyle = "#00ffff";
-                  for (const p of mano) {
-                    ctx.beginPath();
-                    ctx.arc(p.x * canvas.width, p.y * canvas.height, 3.5, 0, Math.PI * 2);
-                    ctx.fill();
-                  }
-                }
-
-                estado.innerText = manos.length
-                  ? `Manos: ${manos.length} (${delegateActivo})`
-                  : `Muestra tus manos (${delegateActivo})`;
-              } catch (_) {}
-            }
-          }
-        }
-        requestAnimationFrame(dibujar);
+    btnStart.onclick = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+        await video.play();
+        camActiva = true;
+        btnStart.style.display = 'none';
+        iniciarMediaPipe();
+      } catch (err) {
+        estado.textContent = `ERROR CÁMARA (${err.name}): ${err.message}`;
       }
-      requestAnimationFrame(dibujar);
-    })();
+    };
+
+    loop();
   </script>
 </body>
 </html>
