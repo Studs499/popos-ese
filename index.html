@@ -1,328 +1,299 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>JARVIS - Gestos con MediaPipe (GitHub Pages)</title>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adventurer Controller - Three.js</title>
   <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 50%, #0b2436 0%, #040c14 62%, #020509 100%);
-      color: #bceeff;
-      font-family: Consolas, monospace;
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #e6e9ef; font-family: system-ui, sans-serif; }
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(6px);
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; color: #1b1f24;
+      border: 1px solid rgba(0, 0, 0, 0.12);
     }
-    #escena { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-    #panel {
-      position: fixed; top: 16px; left: 16px; z-index: 10;
-      background: rgba(5, 22, 36, 0.85);
-      border: 1px solid rgba(90, 215, 255, 0.5);
-      padding: 10px 14px; border-radius: 6px;
-      display: flex; flex-direction: column; gap: 6px; max-width: 350px;
-    }
-    #estado { font-size: 12px; color: #7ee8ff; font-weight: bold; }
-    .leyenda { font-size: 11px; color: #9ad8f0; line-height: 1.4; }
-    .botones { display: flex; gap: 8px; margin-top: 4px; }
-    button {
-      padding: 6px 12px; cursor: pointer; border-radius: 4px;
-      border: 1px solid #7ee8ff; background: rgba(0, 180, 255, 0.18);
-      color: #e6faff; font-family: Consolas, monospace; font-size: 12px; font-weight: bold;
-    }
-    #camara-box {
-      position: fixed; right: 18px; bottom: 18px; width: 256px; height: 192px; z-index: 10;
-      border: 1px solid rgba(126, 232, 255, 0.75); border-radius: 6px; overflow: hidden;
-      background: #030910;
-    }
-    #video {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; transform: scaleX(-1);
-    }
-    #cam-canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      transform: scaleX(-1); pointer-events: none;
-    }
+    #status { margin-top: 4px; font-size: 12px; color: #4b5563; }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <canvas id="escena"></canvas>
-
-  <div id="panel">
-    <div id="estado">SYS STANDBY // ACTIVA LA CÁMARA</div>
-    <div class="leyenda">
-      Puño (0): Pausa / Bloquear<br>
-      Índice (1): Línea de escaneo<br>
-      Paz / V (2): Construir núcleo<br>
-      Mano abierta (4-5): Rotar núcleo<br>
-      Pellizco: Zoom
-    </div>
-    <div class="botones">
-      <button id="btnStart">Activar cámara</button>
-      <button id="btnReset">Reiniciar</button>
-    </div>
+  <div id="hud">
+    <div><strong>WASD / Flechas</strong>: Mover · <strong>Shift</strong>: Correr · <strong>Espacio</strong>: Saltar · <strong>Clic</strong>: Cámara</div>
+    <div id="status">Cargando adventurer.glb...</div>
   </div>
 
-  <div id="camara-box">
-    <video id="video" playsinline autoplay muted></video>
-    <canvas id="cam-canvas" width="256" height="192"></canvas>
-  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-  <script>
-    const escena = document.getElementById('escena');
-    const ctx = escena.getContext('2d');
-    const video = document.getElementById('video');
-    const camCanvas = document.getElementById('cam-canvas');
-    const cctx = camCanvas.getContext('2d');
-    const estado = document.getElementById('estado');
-    const btnStart = document.getElementById('btnStart');
-    const btnReset = document.getElementById('btnReset');
+    const statusEl = document.getElementById('status');
 
-    function resize() {
-      escena.width = window.innerWidth;
-      escena.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
+    // Escena y render
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdbe2ea);
+    scene.fog = new THREE.Fog(0xdbe2ea, 25, 90);
 
-    let tick = 0;
-    let build = 0.15;
-    let buildSmooth = 0.15;
-    let zoom = 1;
-    let zoomSmooth = 1;
-    let gestoActual = 'NINGUNO';
-    let ultimoCandidato = 'NEUTRO';
-    let contadorGesto = 0;
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
 
-    let camActiva = false;
-    let handsReady = false;
-    let enviandoFrame = false;
-    let hands = null;
+    // Luces
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 1.1));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    dirLight.position.set(12, 22, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
 
-    const hand = { x: 0.5, y: 0.5, rotX: 0.45, rotY: 0.5, activa: false };
+    // Suelo y referencias
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.9 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    scene.add(new THREE.GridHelper(120, 60, 0x4b5563, 0xbdc3c7));
 
-    const coreVerts = [
-      [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
-      [-1,-1, 1],[1,-1, 1],[1,1, 1],[-1,1, 1]
-    ];
-    const coreEdges = [
-      [0,1],[1,2],[2,3],[3,0],
-      [4,5],[5,6],[6,7],[7,4],
-      [0,4],[1,5],[2,6],[3,7]
-    ];
+    // Contenedor del jugador
+    const player = new THREE.Group();
+    scene.add(player);
 
-    const conexionesMano = [
-      [0,1],[1,2],[2,3],[3,4],
-      [0,5],[5,6],[6,7],[7,8],
-      [5,9],[9,10],[10,11],[11,12],
-      [9,13],[13,14],[14,15],[15,16],
-      [13,17],[17,18],[18,19],[19,20],[0,17]
-    ];
+    const bones = {};
+    let mixer = null;
+    let walkAction = null;
+    let idleAction = null;
 
-    function dedoExtendido(lm, tip, pip) {
-      const wrist = lm[0];
-      const dTip = Math.hypot(lm[tip].x - wrist.x, lm[tip].y - wrist.y);
-      const dPip = Math.hypot(lm[pip].x - wrist.x, lm[pip].y - wrist.y);
-      return dTip > dPip * 1.12;
-    }
-
-    function clasificarGesto(lm) {
-      const ind = dedoExtendido(lm, 8, 6);
-      const med = dedoExtendido(lm, 12, 10);
-      const anu = dedoExtendido(lm, 16, 14);
-      const men = dedoExtendido(lm, 20, 18);
-      const arriba = [ind, med, anu, men].filter(Boolean).length;
-      const distPellizco = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-
-      let candidato = 'NEUTRO';
-      if (distPellizco < 0.06) candidato = 'PELLIZCO';
-      else if (arriba === 0) candidato = 'PUNO';
-      else if (arriba === 1 && ind) candidato = 'INDICE';
-      else if (arriba === 2 && ind && med) candidato = 'CONSTRUIR';
-      else if (arriba >= 4) candidato = 'ABIERTA';
-
-      if (candidato === ultimoCandidato) contadorGesto++;
-      else { ultimoCandidato = candidato; contadorGesto = 1; }
-      return contadorGesto >= 3 ? candidato : gestoActual;
-    }
-
-    function dibujarEsqueleto(lm, color) {
-      cctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
-      cctx.strokeStyle = color;
-      cctx.lineWidth = 2;
-      for (const [a, b] of conexionesMano) {
-        cctx.beginPath();
-        cctx.moveTo(lm[a].x * camCanvas.width, lm[a].y * camCanvas.height);
-        cctx.lineTo(lm[b].x * camCanvas.width, lm[b].y * camCanvas.height);
-        cctx.stroke();
-      }
-      cctx.fillStyle = '#ffffff';
-      for (const p of lm) {
-        cctx.beginPath();
-        cctx.arc(p.x * camCanvas.width, p.y * camCanvas.height, 2.5, 0, Math.PI * 2);
-        cctx.fill();
-      }
-    }
-
-    function drawHUD(cx, cy, p) {
-      ctx.save();
-      for (let i = 0; i < 4; i++) {
-        const r = (95 + i * 32) * zoomSmooth * (0.75 + 0.25 * p);
-        const rot = tick * (0.008 * (i % 2 === 0 ? 1 : -1)) + i;
-        ctx.strokeStyle = gestoActual === 'PUNO'
-          ? 'rgba(255, 190, 80, 0.6)'
-          : `rgba(115, 232, 255, ${0.25 + 0.35 * p})`;
-        ctx.lineWidth = i === 0 ? 2 : 1.2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, rot, rot + Math.PI * 0.75);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      const scale = 72 * zoomSmooth * (0.4 + 0.6 * p);
-      const cosX = Math.cos(hand.rotX), sinX = Math.sin(hand.rotX);
-      const cosY = Math.cos(hand.rotY), sinY = Math.sin(hand.rotY);
-
-      const pts = coreVerts.map(([x, y, z]) => {
-        const x1 = x * cosY - z * sinY;
-        const z1 = z * cosY + x * sinY;
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = z1 * cosX + y * sinX;
-        const k = 320 / (320 + z2 * scale * 0.55);
-        return { x: cx + x1 * scale * k, y: cy + y2 * scale * k };
+    function indexBones(root) {
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+        if (obj.isBone || obj.name) {
+          bones[obj.name] = obj;
+        }
       });
-
-      const visibles = Math.floor(coreEdges.length * Math.min(1, p * 1.2));
-      ctx.save();
-      ctx.strokeStyle = gestoActual === 'CONSTRUIR' ? '#7effb2' : '#7ee8ff';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < visibles; i++) {
-        const [a, b] = coreEdges[i];
-        ctx.beginPath();
-        ctx.moveTo(pts[a].x, pts[a].y);
-        ctx.lineTo(pts[b].x, pts[b].y);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      if (gestoActual === 'INDICE' && hand.activa) {
-        const hx = (1 - hand.x) * escena.width;
-        const hy = hand.y * escena.height;
-        ctx.save();
-        ctx.strokeStyle = 'rgba(126, 232, 255, 0.8)';
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(hx, hy);
-        ctx.lineTo(cx, cy);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(hx, hy, 14, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
     }
 
-    async function iniciarMediaPipe() {
-      if (typeof Hands === 'undefined') {
-        estado.textContent = 'ERROR: no cargó MediaPipe Hands (revisa red o bloqueadores)';
+    function createFallbackAdventurer() {
+      const root = new THREE.Group();
+      const matBody = new THREE.MeshStandardMaterial({ color: 0x2f6f4e, roughness: 0.7 });
+      const matSkin = new THREE.MeshStandardMaterial({ color: 0xe0ac8b, roughness: 0.7 });
+      const matPack = new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.8 });
+
+      const hips = new THREE.Group();
+      hips.name = 'Hips';
+      hips.position.y = 1.0;
+      root.add(hips);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.75, 0.35), matBody);
+      torso.position.y = 0.38;
+      hips.add(torso);
+
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.25), matPack);
+      pack.position.set(0, 0.42, -0.28);
+      hips.add(pack);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), matSkin);
+      head.position.y = 1.02;
+      hips.add(head);
+
+      function makeLimb(name, x, y) {
+        const pivot = new THREE.Group();
+        pivot.name = name;
+        pivot.position.set(x, y, 0);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), name.includes('Leg') ? matBody : matSkin);
+        mesh.position.y = -0.36;
+        pivot.add(mesh);
+        hips.add(pivot);
+        return pivot;
+      }
+
+      makeLimb('LeftUpperLeg', -0.18, 0.02);
+      makeLimb('RightUpperLeg', 0.18, 0.02);
+      makeLimb('LeftUpperArm', -0.44, 0.7);
+      makeLimb('RightUpperArm', 0.44, 0.7);
+
+      return root;
+    }
+
+    // Cargar GLB real si existe; si falla (por ejemplo al probar sin archivo), usar fallback
+    const loader = new GLTFLoader();
+    loader.load(
+      './adventurer.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        // Normaliza escalas horneadas típicas de exportadores
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const height = box.max.y - box.min.y || 1;
+        const targetHeight = 1.85;
+        const factor = targetHeight / height;
+        model.scale.multiplyScalar(factor);
+
+        model.updateMatrixWorld(true);
+        const boxAfter = new THREE.Box3().setFromObject(model);
+        model.position.y -= boxAfter.min.y;
+
+        player.add(model);
+        indexBones(model);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(model);
+          const idleClip = gltf.animations.find((a) => /idle/i.test(a.name)) || gltf.animations[0];
+          const walkClip = gltf.animations.find((a) => /walk|run/i.test(a.name));
+          idleAction = mixer.clipAction(idleClip);
+          idleAction.play();
+          if (walkClip) walkAction = mixer.clipAction(walkClip);
+        }
+        statusEl.textContent = 'Modelo adventurer.glb cargado.';
+      },
+      undefined,
+      () => {
+        const fallback = createFallbackAdventurer();
+        player.add(fallback);
+        indexBones(fallback);
+        statusEl.textContent = 'Sin adventurer.glb local: usando rig de prueba (pon adventurer.glb junto al HTML).';
+      }
+    );
+
+    // Entrada de teclado y cámara
+    const keys = {};
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let yaw = 0;
+    let pitch = 0.32;
+    const camDist = 5.2;
+
+    renderer.domElement.addEventListener('click', () => {
+      if (document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock?.();
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === renderer.domElement) {
+        yaw -= e.movementX * 0.003;
+        pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.003, -0.25, 1.05);
+      }
+    });
+
+    // Física básica del jugador
+    let velY = 0;
+    let grounded = true;
+    let animTime = 0;
+    const clock = new THREE.Clock();
+
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const moveDir = new THREE.Vector3();
+
+    function animateProcedural(speedRatio, dt) {
+      if (mixer) {
+        mixer.update(dt);
+        if (walkAction && idleAction) {
+          const targetWalk = speedRatio > 0.05 ? 1 : 0;
+          walkAction.weight = THREE.MathUtils.lerp(walkAction.weight, targetWalk, 0.15);
+          idleAction.weight = 1 - walkAction.weight;
+          if (!walkAction.isRunning() && targetWalk > 0) walkAction.play();
+        }
         return;
       }
-      try {
-        hands = new Hands({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-        });
-        hands.setOptions({
-          maxNumHands: 1,
-          modelComplexity: 1,
-          minDetectionConfidence: 0.6,
-          minTrackingConfidence: 0.6
-        });
-        hands.onResults((results) => {
-          const lms = results.multiHandLandmarks;
-          if (lms && lms.length > 0) {
-            const lm = lms[0];
-            const palma = lm[9];
-            hand.x = palma.x;
-            hand.y = palma.y;
-            hand.activa = true;
 
-            gestoActual = clasificarGesto(lm);
-            if (gestoActual === 'CONSTRUIR') build = Math.min(1, build + 0.018);
-            else if (gestoActual === 'ABIERTA') {
-              hand.rotY = (0.5 - palma.x) * 4.5;
-              hand.rotX = (palma.y - 0.5) * 3.0;
-            } else if (gestoActual === 'PELLIZCO') {
-              zoom = Math.max(0.55, Math.min(1.85, 1.85 - palma.y * 1.4));
-            }
-
-            dibujarEsqueleto(lm, gestoActual === 'CONSTRUIR' ? '#7effb2' : '#7ee8ff');
-            estado.textContent = `GESTO: ${gestoActual} // BUILD ${Math.round(build * 100)}%`;
-          } else {
-            hand.activa = false;
-            gestoActual = 'SIN MANO';
-            cctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
-            estado.textContent = `MUESTRA TU MANO // BUILD ${Math.round(build * 100)}%`;
-          }
-        });
-        await hands.initialize();
-        handsReady = true;
-      } catch (err) {
-        estado.textContent = `ERROR MEDIAPIPE: ${err.message || err}`;
+      if (speedRatio > 0.05) {
+        animTime += dt * (7 + speedRatio * 5);
+      } else {
+        animTime = THREE.MathUtils.lerp(animTime, 0, 0.1);
       }
-    }
 
-    async function enviarSiLibre() {
-      if (!camActiva || !handsReady || enviandoFrame || video.readyState < 2 || video.videoWidth === 0) return;
-      enviandoFrame = true;
-      try {
-        await hands.send({ image: video });
-      } catch (err) {
-        estado.textContent = `SEND ERR: ${err.message || err}`;
-      } finally {
-        enviandoFrame = false;
-      }
+      const swing = Math.sin(animTime) * 0.65 * speedRatio;
+      const hips = bones['Hips'];
+      if (hips) hips.position.y = 1.0 + Math.abs(Math.cos(animTime)) * 0.06 * speedRatio;
+      if (bones['LeftUpperLeg']) bones['LeftUpperLeg'].rotation.x = swing;
+      if (bones['RightUpperLeg']) bones['RightUpperLeg'].rotation.x = -swing;
+      if (bones['LeftUpperArm']) bones['LeftUpperArm'].rotation.x = -swing * 0.8;
+      if (bones['RightUpperArm']) bones['RightUpperArm'].rotation.x = swing * 0.8;
     }
 
     function loop() {
-      tick++;
-      ctx.clearRect(0, 0, escena.width, escena.height);
-
-      buildSmooth += (build - buildSmooth) * 0.1;
-      zoomSmooth += (zoom - zoomSmooth) * 0.12;
-      if (gestoActual !== 'PUNO' && gestoActual !== 'ABIERTA') hand.rotY += 0.006;
-
-      drawHUD(escena.width / 2, escena.height / 2, buildSmooth);
-      enviarSiLibre();
       requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (keys['KeyQ']) yaw += 1.8 * dt;
+      if (keys['KeyE']) yaw -= 1.8 * dt;
+
+      // Dirección relativa a la cámara
+      forwardVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      rightVec.set(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      moveDir.set(0, 0, 0);
+      if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(forwardVec);
+      if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forwardVec);
+      if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(rightVec);
+      if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(rightVec);
+
+      const isMoving = moveDir.lengthSq() > 0;
+      const running = keys['ShiftLeft'] || keys['ShiftRight'];
+      const speed = running ? 9.5 : 5.2;
+
+      if (isMoving) {
+        moveDir.normalize();
+        player.position.addScaledVector(moveDir, speed * dt);
+
+        // Rotación suave hacia la dirección de avance
+        const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+        let diff = targetAngle - player.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        player.rotation.y += diff * Math.min(1, dt * 12);
+      }
+
+      // Salto y gravedad
+      if (keys['Space'] && grounded) {
+        velY = 7.5;
+        grounded = false;
+      }
+      velY -= 20 * dt;
+      player.position.y += velY * dt;
+
+      if (player.position.y <= 0) {
+        player.position.y = 0;
+        velY = 0;
+        grounded = true;
+      }
+
+      animateProcedural(isMoving ? (running ? 1.25 : 0.85) : 0, dt);
+
+      // Cámara en tercera persona orbitando al jugador
+      const targetPos = player.position.clone().add(new THREE.Vector3(0, 1.45, 0));
+      const camOffset = new THREE.Vector3(
+        Math.sin(yaw) * Math.cos(pitch) * camDist,
+        Math.sin(pitch) * camDist,
+        Math.cos(yaw) * Math.cos(pitch) * camDist
+      );
+      camera.position.lerp(targetPos.clone().add(camOffset), 0.18);
+      camera.lookAt(targetPos);
+
+      renderer.render(scene, camera);
     }
 
-    btnReset.onclick = () => {
-      build = 0.1;
-      buildSmooth = 0.1;
-      zoom = 1;
-      contadorGesto = 0;
-    };
-
-    btnStart.onclick = async () => {
-      try {
-        estado.textContent = 'SOLICITANDO CÁMARA...';
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        });
-        video.srcObject = stream;
-        await video.play();
-        camActiva = true;
-        btnStart.style.display = 'none';
-        estado.textContent = 'CÁMARA ACTIVA // CARGANDO MEDIAPIPE...';
-        await iniciarMediaPipe();
-      } catch (err) {
-        estado.textContent = `ERROR CÁMARA (${err.name}): ${err.message}`;
-      }
-    };
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
 
     loop();
   </script>
